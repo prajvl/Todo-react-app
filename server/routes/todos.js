@@ -1,30 +1,38 @@
 const express = require('express');
-const router = express.Router();
 const Todo = require('../models/Todo');
+const auth = require('../middleware/auth');
 
-// Get all todos
-router.get('/', async (req, res) => {
-  const todos = await Todo.find();
-  res.json(todos);
+const router = express.Router();
+
+// Get all todos for logged in user
+router.get('/', auth, async (req, res) => {
+    const todos = await Todo.find({ user: req.user });
+    res.json(todos);
 });
 
-// Create todo
-router.post('/', async (req, res) => {
-  const todo = new Todo(req.body);
-  const saved = await todo.save();
-  res.status(201).json(saved);
+// Add a new todo
+router.post('/', auth, async (req, res) => {
+    const { title, description } = req.body; // ✅ include description
+    const todo = new Todo({ title, description, user: req.user });
+    await todo.save();
+    res.json(todo);
 });
 
 // Update todo
-router.put('/:id', async (req, res) => {
-  const updated = await Todo.findByIdAndUpdate(req.params.id, req.body, { new: true });
-  res.json(updated);
+router.put('/:id', auth, async (req, res) => {
+    const { title, description, completed } = req.body; // ✅ include description
+    const todo = await Todo.findOneAndUpdate(
+        { _id: req.params.id, user: req.user },
+        { title, description, completed },
+        { new: true }
+    );
+    res.json(todo);
 });
 
 // Delete todo
-router.delete('/:id', async (req, res) => {
-  await Todo.findByIdAndDelete(req.params.id);
-  res.json({ message: 'Deleted successfully' });
+router.delete('/:id', auth, async (req, res) => {
+    await Todo.findOneAndDelete({ _id: req.params.id, user: req.user });
+    res.json({ message: 'Todo deleted' });
 });
 
 module.exports = router;
